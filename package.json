@@ -1,0 +1,406 @@
+{
+  "name": "scrollback-for-claude-code",
+  "displayName": "Scrollback for Claude Code",
+  "description": "Scroll back through a Claude Code session while Claude is still working: follow the live session, bookmark exchanges and browse earlier sessions in the sidebar.",
+  "version": "0.7.0",
+  "publisher": "the-devlab",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "homepage": "https://github.com/the-devlab/scrollback-for-claude-code#readme",
+  "bugs": {
+    "url": "https://github.com/the-devlab/scrollback-for-claude-code/issues"
+  },
+  "sponsor": {
+    "url": "https://github.com/sponsors/the-devlab"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "AI",
+    "Other"
+  ],
+  "keywords": [
+    "claude",
+    "claude code",
+    "scrollback",
+    "bookmarks",
+    "sessions",
+    "transcript"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/the-devlab/scrollback-for-claude-code.git"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "scrollback",
+          "title": "Scrollback",
+          "icon": "media/bookmark.svg"
+        }
+      ]
+    },
+    "views": {
+      "scrollback": [
+        {
+          "id": "scrollback.live",
+          "name": "Sessions",
+          "icon": "media/bookmark.svg"
+        }
+      ]
+    },
+    "colors": [
+      {
+        "id": "scrollback.bookmarksColor",
+        "description": "Scrollback: icon colour for the Bookmarks group, bookmarked exchanges and bookmarked prompts.",
+        "defaults": { "dark": "charts.yellow", "light": "charts.yellow", "highContrast": "charts.yellow", "highContrastLight": "charts.yellow" }
+      },
+      {
+        "id": "scrollback.currentSessionColor",
+        "description": "Scrollback: icon colour for the Current session group and its prompts.",
+        "defaults": { "dark": "charts.blue", "light": "charts.blue", "highContrast": "charts.blue", "highContrastLight": "charts.blue" }
+      },
+      {
+        "id": "scrollback.earlierSessionsColor",
+        "description": "Scrollback: icon colour for the Earlier sessions group and its prompts.",
+        "defaults": { "dark": "charts.purple", "light": "charts.purple", "highContrast": "charts.purple", "highContrastLight": "charts.purple" }
+      },
+      {
+        "id": "scrollback.repliesColor",
+        "description": "Scrollback: icon colour for Claude's replies, and the CLAUDE label on exchange pages.",
+        "defaults": { "dark": "charts.green", "light": "charts.green", "highContrast": "charts.green", "highContrastLight": "charts.green" }
+      }
+    ],
+    "viewsWelcome": [
+      {
+        "view": "scrollback.live",
+        "contents": "No Claude Code session found for this workspace yet.\n[Choose a session](command:scrollback.liveChooseSession)\n[Search prompts](command:scrollback.search)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "scrollback.bookmarkActiveTab",
+        "title": "Bookmark This Exchange",
+        "category": "Scrollback",
+        "icon": "$(bookmark)"
+      },
+      {
+        "command": "scrollback.unbookmarkActiveTab",
+        "title": "Remove Bookmark for This Exchange",
+        "category": "Scrollback",
+        "icon": {
+          "light": "media/bookmark-gold.svg",
+          "dark": "media/bookmark-gold.svg"
+        }
+      },
+      {
+        "command": "scrollback.toggleBookmarkActiveTab",
+        "title": "Toggle Bookmark for This Exchange",
+        "category": "Scrollback"
+      },
+      {
+        "command": "scrollback.search",
+        "title": "Search Prompts…",
+        "category": "Scrollback",
+        "icon": "$(search)"
+      },
+      {
+        "command": "scrollback.saveMarkdown",
+        "title": "Save as Markdown…",
+        "category": "Scrollback",
+        "icon": "$(save)"
+      },
+      {
+        "command": "scrollback.saveBookmarksMarkdown",
+        "title": "Save Bookmarks as Markdown…",
+        "category": "Scrollback",
+        "icon": "$(save-all)"
+      },
+      {
+        "command": "scrollback.clearBookmarks",
+        "title": "Remove All Bookmarks",
+        "category": "Scrollback",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "scrollback.openExchange",
+        "title": "Open Exchange",
+        "category": "Scrollback"
+      },
+      {
+        "command": "scrollback.star",
+        "title": "Bookmark",
+        "category": "Scrollback",
+        "icon": "$(bookmark)"
+      },
+      {
+        "command": "scrollback.unstar",
+        "title": "Remove Bookmark",
+        "category": "Scrollback",
+        "icon": {
+          "light": "media/bookmark-gold.svg",
+          "dark": "media/bookmark-gold.svg"
+        }
+      },
+      {
+        "command": "scrollback.copyText",
+        "title": "Copy Text",
+        "category": "Scrollback",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "scrollback.liveRefresh",
+        "title": "Refresh",
+        "category": "Scrollback",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "scrollback.liveChooseSession",
+        "title": "Choose Session…",
+        "category": "Scrollback",
+        "icon": "$(list-selection)"
+      },
+      {
+        "command": "scrollback.openFloating",
+        "title": "Open in Floating Window",
+        "category": "Scrollback",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "scrollback.expandAll",
+        "title": "Expand All",
+        "category": "Scrollback",
+        "icon": "$(expand-all)"
+      },
+      {
+        "command": "scrollback.collapseAll",
+        "title": "Collapse All",
+        "category": "Scrollback",
+        "icon": "$(collapse-all)"
+      },
+      {
+        "command": "scrollback.hideSession",
+        "title": "Hide Session",
+        "category": "Scrollback",
+        "icon": "$(eye-closed)"
+      },
+      {
+        "command": "scrollback.showHiddenSessions",
+        "title": "Show Hidden Sessions…",
+        "category": "Scrollback",
+        "icon": "$(eye)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "scrollback.bookmarkActiveTab",
+          "when": "activeWebviewPanelId == 'scrollback.exchange' && !scrollback.activeTabBookmarked",
+          "group": "navigation@90"
+        },
+        {
+          "command": "scrollback.unbookmarkActiveTab",
+          "when": "activeWebviewPanelId == 'scrollback.exchange' && scrollback.activeTabBookmarked",
+          "group": "navigation@90"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "scrollback.bookmarkActiveTab",
+          "when": "activeWebviewPanelId == 'scrollback.exchange' && !scrollback.activeTabBookmarked"
+        },
+        {
+          "command": "scrollback.unbookmarkActiveTab",
+          "when": "activeWebviewPanelId == 'scrollback.exchange' && scrollback.activeTabBookmarked"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "scrollback.liveChooseSession",
+          "when": "view == scrollback.live",
+          "group": "8_sessions@1"
+        },
+        {
+          "command": "scrollback.search",
+          "when": "view == scrollback.live",
+          "group": "navigation@1"
+        },
+        {
+          "command": "scrollback.liveRefresh",
+          "when": "view == scrollback.live",
+          "group": "7_general@2"
+        },
+        {
+          "command": "scrollback.saveBookmarksMarkdown",
+          "when": "view == scrollback.live",
+          "group": "9_bookmarks@1"
+        },
+        {
+          "command": "scrollback.clearBookmarks",
+          "when": "view == scrollback.live",
+          "group": "9_bookmarks@2"
+        },
+        {
+          "command": "scrollback.expandAll",
+          "when": "view == scrollback.live && !scrollback.allExpanded",
+          "group": "navigation@4"
+        },
+        {
+          "command": "scrollback.collapseAll",
+          "when": "view == scrollback.live && scrollback.allExpanded",
+          "group": "navigation@4"
+        },
+        {
+          "command": "scrollback.showHiddenSessions",
+          "when": "view == scrollback.live",
+          "group": "8_sessions@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "scrollback.star",
+          "when": "view == scrollback.live && viewItem == prompt",
+          "group": "inline@1"
+        },
+        {
+          "command": "scrollback.unstar",
+          "when": "view == scrollback.live && viewItem =~ /^(promptStarred|bookmark)$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "scrollback.copyText",
+          "when": "view == scrollback.live && viewItem =~ /^(prompt|promptStarred|bookmark|message)$/",
+          "group": "1_edit@1"
+        },
+        {
+          "command": "scrollback.openFloating",
+          "when": "view == scrollback.live && viewItem =~ /^(prompt|promptStarred|bookmark)$/",
+          "group": "inline@2"
+        },
+        {
+          "command": "scrollback.openFloating",
+          "when": "view == scrollback.live && viewItem =~ /^(prompt|promptStarred|bookmark|message)$/",
+          "group": "2_open@1"
+        },
+        {
+          "command": "scrollback.saveMarkdown",
+          "when": "view == scrollback.live && viewItem =~ /^(prompt|promptStarred|bookmark|message)$/",
+          "group": "2_open@2"
+        },
+        {
+          "command": "scrollback.hideSession",
+          "when": "view == scrollback.live && viewItem == oldSession",
+          "group": "inline@1"
+        },
+        {
+          "command": "scrollback.star",
+          "when": "view == scrollback.live && viewItem == prompt",
+          "group": "0_bookmark@1"
+        },
+        {
+          "command": "scrollback.unstar",
+          "when": "view == scrollback.live && viewItem =~ /^(promptStarred|bookmark)$/",
+          "group": "0_bookmark@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "scrollback.openExchange",
+          "when": "false"
+        },
+        {
+          "command": "scrollback.star",
+          "when": "false"
+        },
+        {
+          "command": "scrollback.unstar",
+          "when": "false"
+        },
+        {
+          "command": "scrollback.copyText",
+          "when": "false"
+        },
+        {
+          "command": "scrollback.openFloating",
+          "when": "false"
+        },
+        {
+          "command": "scrollback.hideSession",
+          "when": "false"
+        },
+        {
+          "command": "scrollback.saveMarkdown",
+          "when": "false"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "scrollback.toggleBookmarkActiveTab",
+        "key": "ctrl+alt+b",
+        "mac": "cmd+alt+b",
+        "when": "activeWebviewPanelId == 'scrollback.exchange'"
+      }
+    ],
+    "configuration": {
+      "title": "Scrollback for Claude Code",
+      "properties": {
+        "scrollback.extraProjectFolders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra folders that contain Claude Code project transcripts. ~/.claude/projects and ~/.claude-vscode/projects are always searched."
+        },
+        "scrollback.showToolCalls": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show a one-line summary of each tool Claude used (edits, commands) in exchange tabs. The \"Show tool steps\" button on the page changes this."
+        },
+        "scrollback.live.followNewest": {
+          "type": "boolean",
+          "default": true,
+          "description": "Live Session: scroll to Claude's newest reply as it arrives."
+        },
+        "scrollback.live.newestFirst": {
+          "type": "boolean",
+          "default": true,
+          "description": "Live Session: list your newest question at the top."
+        },
+        "scrollback.live.showToolCalls": {
+          "type": "boolean",
+          "default": false,
+          "description": "Live Session: also list each tool Claude runs (edits, commands) under the question, not just its replies."
+        },
+        "scrollback.popOutCompact": {
+          "type": "boolean",
+          "default": true,
+          "description": "Switch floating windows to compact mode (VS Code 1.100+), so they look more like a popup."
+        },
+        "scrollback.popOutAlwaysOnTop": {
+          "type": "boolean",
+          "default": false,
+          "description": "Start floating windows pinned on top of other windows (VS Code 1.100+). Off by default because a window on top covers tools like the Snipping Tool. You can pin or unpin each floating window with its \"Keep on top\" button."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "package": "tsc -p . && vsce package",
+    "publish": "tsc -p . && vsce publish"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^4.1.1",
+    "typescript": "^5.9.3"
+  }
+}
