@@ -25,6 +25,8 @@ export interface PromptSummary {
   prompt: string;
   index: number;
   sessionTitle: string;
+  /** The folder Claude Code ran in. */
+  cwd?: string;
 }
 
 /** Folders Claude Code writes transcripts into. */
@@ -58,10 +60,11 @@ export interface SessionFile {
 }
 
 /**
- * The open workspace's session transcripts, newest first; if it has none, every project's.
- * Other projects' folders are only read in that case, since this runs on every poll.
+ * Session transcripts, newest first: the open workspace's only, or with `everywhere` every project's (for Choose
+ * Session). Never other projects' by default: in a folder with no sessions yet, showing another project's prompts as
+ * the "current session" was confusing and could expose them while screen sharing.
  */
-export function listSessionFiles(roots: string[], workspacePaths: string[]): SessionFile[] {
+export function listSessionFiles(roots: string[], workspacePaths: string[], everywhere = false): SessionFile[] {
   const wanted = new Set(workspacePaths.map(encodeProjectPath));
   const mine: string[] = [];
   const others: string[] = [];
@@ -76,8 +79,8 @@ export function listSessionFiles(roots: string[], workspacePaths: string[]): Ses
       if (d.isDirectory()) (wanted.has(d.name.toLowerCase()) ? mine : others).push(path.join(root, d.name));
     }
   }
-  const out = sessionsIn(mine, true);
-  return (out.length ? out : sessionsIn(others, false)).sort((a, b) => b.mtimeMs - a.mtimeMs);
+  const out = everywhere ? [...sessionsIn(mine, true), ...sessionsIn(others, false)] : sessionsIn(mine, true);
+  return out.sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
 
 function sessionsIn(dirs: string[], inWorkspace: boolean): SessionFile[] {
@@ -252,6 +255,7 @@ export function parseSession(file: string, showTools: boolean): LivePrompt[] {
         prompt: text,
         index: out.length + 1,
         sessionTitle: '',
+        cwd: e.cwd,
         messages: [],
         lastActivity: e.timestamp || '',
       };

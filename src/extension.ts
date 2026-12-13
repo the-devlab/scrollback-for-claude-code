@@ -200,10 +200,10 @@ function workspacePaths(): string[] {
   return (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
 }
 
-/** Recent sessions: the open workspace's first, then (if none) everything. */
-function recentSessions(limit: number) {
+/** The open workspace's sessions, newest first; with `everywhere`, every project's (Choose Session). */
+function recentSessions(limit: number, everywhere = false) {
   const { extraFolders } = config();
-  return listSessionFiles(projectRoots(extraFolders), workspacePaths()).slice(0, limit);
+  return listSessionFiles(projectRoots(extraFolders), workspacePaths(), everywhere).slice(0, limit);
 }
 
 // ---------------------------------------------------------------- search
@@ -1446,15 +1446,21 @@ function registerSessionView(context: vscode.ExtensionContext, store: BookmarkSt
       if (b) viewer.show(b, { floating: true, target: n.kind === 'msg' ? n.textIndex : undefined });
     }),
     vscode.commands.registerCommand('scrollback.liveChooseSession', async () => {
-      const sessions = recentSessions(25);
+      // every project's sessions, so you can open one from another project; each shows its project folder
+      const sessions = recentSessions(40, true);
       type Pick = vscode.QuickPickItem & { file?: string; follow?: boolean };
-      const items: Pick[] = [{ label: '$(sync) Follow the newest session', description: 'default', follow: true }];
+      const items: Pick[] = [
+        { label: '$(sync) Follow the newest session in this folder', description: 'default', follow: true },
+      ];
       for (const s of sessions) {
         const prompts = cachedSession(s.file, s.mtimeMs, liveConfig().showTools);
         if (!prompts.length) continue;
+        const project = prompts[0].cwd ? path.basename(prompts[0].cwd) : '';
         items.push({
           label: clip(prompts[0].sessionTitle, 90),
-          description: `${promptsText(prompts.length)} · ${relTime(s.mtimeMs)}`,
+          description: [s.inWorkspace ? 'this folder' : project, promptsText(prompts.length), relTime(s.mtimeMs)]
+            .filter(Boolean)
+            .join(' · '),
           file: s.file,
         });
       }

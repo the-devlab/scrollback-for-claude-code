@@ -12,4 +12,5 @@
 - Day headings for sessions that span several days.
 - Hide earlier sessions you don't need (nothing is deleted).
 - Icon colours you can change with `workbench.colorCustomizations`.
+- Only the open folder's sessions are listed, never other projects' (Choose Session… can still open any project's session).
 - Messages you send while Claude is still working are listed as prompts, like any other. Compaction summaries and background-task notices are not.

@@ -19,6 +19,7 @@ Open **Scrollback** in the activity bar. The view has three groups.
 - The newest prompt shows a spinner and "working…" while Claude is busy, and the list scrolls to each new reply without taking focus from the chat.
 - A session that runs over several days is split under day headings (Today, Yesterday, Thu 26 Nov); the newest day is open.
 - It follows the newest session in your workspace. Use **Choose Session…** in the ⋯ menu to pin a different one, including sessions from other projects.
+- Only this folder's sessions are listed. In a folder where you haven't used Claude Code yet, the view stays empty until you start a session.
 
 **Earlier sessions** (folded by default)
 - Your 20 most recently used sessions in this workspace, newest start time first. Expand one to see its prompts and replies, and bookmark from there too.

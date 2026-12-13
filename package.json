@@ -80,7 +80,7 @@
     "viewsWelcome": [
       {
         "view": "scrollback.live",
-        "contents": "No Claude Code session found for this workspace yet.\n[Choose a session](command:scrollback.liveChooseSession)\n[Search prompts](command:scrollback.search)"
+        "contents": "No Claude Code sessions in this folder yet. Start one in Claude Code and its prompts will appear here as you work.\n[Open a Session from Another Project](command:scrollback.liveChooseSession)"
       }
     ],
     "commands": [
