@@ -4,6 +4,8 @@ Re-read earlier parts of a Claude Code session while Claude is still working, wi
 
 Works with Claude Code sessions only. It reads the transcripts Claude Code saves on your machine.
 
+![The Scrollback sidebar next to Claude Code: bookmarked exchanges at the top, the current session's prompts with Claude's replies underneath, and a spinner on the prompt Claude is working on](images/sessions.png)
+
 ## The Session view
 Open **Scrollback** in the activity bar. The view has three groups.
 
@@ -26,12 +28,20 @@ Open **Scrollback** in the activity bar. The view has three groups.
 - Search every prompt in this workspace's sessions, plus bookmarks from other projects. It matches your prompt and the start of Claude's reply.
 - Enter opens the exchange. The ribbon button on a result bookmarks it (gold = bookmarked).
 
+![Search Prompts with "dark" typed: the matching prompt, the start of Claude's reply, and a gold bookmark ribbon](images/search.png)
+
 **Reading an exchange**
+
+![An exchange tab: your prompt and Claude's reply, with tool steps shown and links to the files Claude changed](images/exchange.png)
+
 - Hover over a reply to read it in a popover.
 - Click a prompt, bookmark or reply to open the exchange (your prompt and Claude's reply) in an editor tab. Clicking a reply scrolls to it. The tab updates live while Claude is still writing.
 - **⧉ Open in Floating Window** moves the exchange into its own window (compact on VS Code 1.100+). Its **Keep on top** button pins the window above other windows; click it again to unpin, for example before taking a screenshot. To start every floating window pinned, turn on `scrollback.popOutAlwaysOnTop`.
+
+  ![An exchange in a floating window over the code, pinned with the On top button](images/floating.png)
+
 - **‹ Previous / Next ›** (or the ← → keys) move through the session's prompts in the same tab; "5 / 62" shows where you are.
-- **Show tool steps** (in the CLAUDE box) shows the edits, commands and searches Claude ran; **Hide tool steps** hides them again. Hidden by default, and the choice is remembered. Click a file name in a tool step to open that file beside the exchange.
+- **Show tool steps** (in the CLAUDE box) shows the edits, commands and searches Claude ran; **Hide tool steps** hides them again. Hidden by default, and the choice is remembered. Click a file name in a tool step, or a file link in Claude's reply, to open that file beside the exchange (at the line it points to).
 - **Save as Markdown** saves the exchange as a `.md` file you can read without VS Code (also on the right-click menu of prompts, bookmarks and replies). **Save Bookmarks as Markdown…** in the ⋯ menu saves all your bookmarks in one file. The save dialog starts in the last folder you used.
 - In an exchange tab or floating window, the **Bookmark** button at the top of the page toggles its bookmark. So do the ribbon in the tab bar and **Ctrl+Alt+B** (Cmd+Alt+B on macOS), which only applies in exchange tabs, so VS Code's own shortcut keeps working elsewhere.
 

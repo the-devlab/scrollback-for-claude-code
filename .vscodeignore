@@ -9,3 +9,4 @@ package-lock.json
 .gitignore
 CLAUDE.md
 media/icon.svg
+images/**

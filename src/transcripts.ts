@@ -10,6 +10,8 @@ export interface Exchange {
   timestamp: string;
   prompt: string;
   reply: ReplyPart[];
+  /** The folder Claude Code ran in; relative file links in replies are relative to it. */
+  cwd?: string;
 }
 
 /** For tool steps that edit or read one file, `tool` is the tool's name and `file` the file's path. */
@@ -104,6 +106,7 @@ interface RawEntry {
   uuid?: string;
   sessionId?: string;
   timestamp?: string;
+  cwd?: string;
   isMeta?: boolean;
   isSidechain?: boolean;
   /** The summary Claude Code writes after compacting a long session ("This session is being continued…"). */
@@ -220,7 +223,16 @@ export interface LiveMessage {
 
 export interface LivePrompt extends PromptSummary {
   messages: LiveMessage[];
+  /**
+   * Time of the newest conversation entry under this prompt (prompt, reply, tool call or result). Claude Code also
+   * writes untimed bookkeeping entries (cost, mode, last prompt) when a session is merely opened, so the file's
+   * modified time isn't a reliable sign that Claude is working; this is.
+   */
+  lastActivity: string;
 }
+
+/** Entry types that mean the conversation moved on (bookkeeping entries have other types and no timestamp). */
+const ACTIVITY = new Set(['user', 'assistant', 'attachment', 'system']);
 
 /** Whole session in one pass: each prompt with Claude's messages under it. */
 export function parseSession(file: string, showTools: boolean): LivePrompt[] {
@@ -241,11 +253,13 @@ export function parseSession(file: string, showTools: boolean): LivePrompt[] {
         index: out.length + 1,
         sessionTitle: '',
         messages: [],
+        lastActivity: e.timestamp || '',
       };
       out.push(current);
       continue;
     }
     if (!current) continue;
+    if (e.timestamp && ACTIVITY.has(e.type || '')) current.lastActivity = e.timestamp;
     const msgs = current.messages;
     replyParts(e, showTools).forEach((p, i) =>
       msgs.push({ id: `${e.uuid || current!.uuid + '-' + msgs.length}:${i}`, kind: p.kind, text: p.text, timestamp: e.timestamp || '' }),
@@ -276,6 +290,7 @@ export function loadExchange(file: string, uuid: string, showTools: boolean): Ex
     timestamp: first.timestamp || '',
     prompt,
     reply,
+    cwd: first.cwd,
   };
 }
 

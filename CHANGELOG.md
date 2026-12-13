@@ -8,7 +8,7 @@
 - **Open in Floating Window**, with an optional Keep on top button.
 - **Search Prompts** across this workspace's sessions and your bookmarks.
 - **Save as Markdown** for one exchange or all bookmarks.
-- Tool steps you can show or hide, with links to the files Claude edited.
+- Tool steps you can show or hide, with links to the files Claude edited. File links in Claude's replies open the file too, at the line they point to.
 - Day headings for sessions that span several days.
 - Hide earlier sessions you don't need (nothing is deleted).
 - Icon colours you can change with `workbench.colorCustomizations`.

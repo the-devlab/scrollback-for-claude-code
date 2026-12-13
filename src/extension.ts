@@ -481,13 +481,15 @@ class ExchangeViewer {
         } else if (m?.type === 'prev' || m?.type === 'next') {
           step(m.type === 'next' ? 1 : -1);
         } else if (m?.type === 'openFile' && typeof m.file === 'string') {
-          if (!fs.existsSync(m.file)) {
+          const target = resolveFileLink(m.file, loadExchange(cur().file, cur().id, false)?.cwd);
+          if (!target) {
             vscode.window.showWarningMessage(`File not found: ${m.file}`);
             return;
           }
           // beside the exchange in a normal tab; in the main window when the exchange is floating
           const viewColumn = entry.floating ? vscode.ViewColumn.One : vscode.ViewColumn.Beside;
-          await vscode.window.showTextDocument(vscode.Uri.file(m.file), { viewColumn, preview: true });
+          const selection = target.line ? new vscode.Range(target.line - 1, 0, target.line - 1, 0) : undefined;
+          await vscode.window.showTextDocument(vscode.Uri.file(target.file), { viewColumn, preview: true, selection });
         }
       });
       panel.onDidDispose(() => {
@@ -517,6 +519,25 @@ class ExchangeViewer {
   disposeAll() {
     for (const { panel } of this.panels.values()) panel.dispose();
   }
+}
+
+/**
+ * A file link from a reply or tool step: an absolute path, a file: URL, or a path relative to the session's folder
+ * (or failing that, a workspace folder), optionally ending in "#L15" or "#L15-L24". Undefined if the file isn't there.
+ */
+function resolveFileLink(link: string, cwd: string | undefined): { file: string; line?: number } | undefined {
+  const hash = link.indexOf('#');
+  let p = hash < 0 ? link : link.slice(0, hash);
+  const line = Number(/^L(\d+)/.exec(hash < 0 ? '' : link.slice(hash + 1))?.[1]) || undefined;
+  try {
+    p = /^file:/i.test(p) ? vscode.Uri.parse(p).fsPath : decodeURIComponent(p);
+  } catch {
+    /* not URL-encoded: use as written */
+  }
+  const bases = [cwd, ...workspacePaths()].filter((b): b is string => !!b);
+  const candidates = path.isAbsolute(p) ? [p] : bases.map((b) => path.join(b, p));
+  const file = candidates.find((c) => fs.existsSync(c));
+  return file ? { file, line } : undefined;
 }
 
 /** Resolve true once the panel is the active editor, or false after `ms`. */
@@ -802,6 +823,10 @@ function md(src: string): string {
   return out.join('\n');
 }
 
+function isWebLink(url: string): boolean {
+  return /^(https?|mailto):/i.test(url);
+}
+
 function inline(s: string): string {
   const parts = s.split(/(`[^`]+`)/g);
   return parts
@@ -810,7 +835,10 @@ function inline(s: string): string {
       return esc(p)
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
-        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 <span class="muted">($2)</span>');
+        // file links ("app.js", "src/a.ts#L15-L24") open the file; web links show their address
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, text: string, url: string) =>
+          isWebLink(url) ? `${text} <span class="muted">(${url})</span>` : `<a href="#" data-file="${url}" title="Open ${url}">${text}</a>`,
+        );
     })
     .join('');
 }
@@ -906,7 +934,9 @@ function markdownToPlain(src: string): string {
       line
         .replace(/^(\s*)#{1,6}\s+/, '$1')
         .replace(/^(\s*)[*•]\s+/, '$1- ')
-        .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, text: string, url: string) => (text === url ? url : `${text} (${url})`))
+        .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, text: string, url: string) =>
+          !isWebLink(url) || text === url ? text : `${text} (${url})`,
+        )
         .replace(/\*\*([^*]+)\*\*/g, '$1')
         .replace(/__([^_]+)__/g, '$1')
         .replace(/(^|[^*\w])\*([^*\s][^*]*)\*/g, '$1$2')
@@ -1053,8 +1083,10 @@ class SessionTree implements vscode.TreeDataProvider<Node> {
     return true;
   }
 
+  /** Claude wrote to the conversation in the last 20 s. Not the file time: opening a session also touches the file. */
   working(): boolean {
-    return Date.now() - this.mtime < 20000;
+    const t = Date.parse(this.prompts[this.prompts.length - 1]?.lastActivity ?? '');
+    return Date.now() - t < 20000;
   }
 
   idOf(n: Node): string {
