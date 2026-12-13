@@ -3,7 +3,7 @@
   "displayName": "Scrollback for Claude Code",
   "description": "Scroll back through a Claude Code session while Claude is still working: follow the live session, bookmark exchanges and browse earlier sessions in the sidebar.",
   "version": "0.7.0",
-  "publisher": "the-devlab",
+  "publisher": "thedevlab",
   "license": "MIT",
   "icon": "media/icon.png",
   "homepage": "https://github.com/the-devlab/scrollback-for-claude-code#readme",
