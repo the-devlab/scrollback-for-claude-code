@@ -1,3 +1,4 @@
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as vscode from 'vscode';
 import * as os from 'os';
@@ -7,12 +8,12 @@ import {
   ReplyPart,
   PromptSummary,
   firstLine,
-  listPrompts,
   LivePrompt,
   parseSession,
   listSessionFiles,
   loadExchange,
   projectRoots,
+  SessionFile,
 } from './transcripts';
 
 interface Bookmark {
@@ -224,12 +225,8 @@ function searchPrompts(ctx: vscode.ExtensionContext, store: BookmarkStore, viewe
   const sessions = recentSessions(50).filter((s) => !hidden.has(s.file));
   if (tree.file && !sessions.some((s) => s.file === tree.file)) sessions.unshift({ file: tree.file, mtimeMs: tree.mtime, inWorkspace: false });
   // Current session first, then the rest by start time (their separators show start time).
-  const started = (s: { file: string; mtimeMs: number }) => {
-    if (s.file === tree.file) return Infinity;
-    const t = Date.parse(cachedSession(s.file, s.mtimeMs, liveConfig().showTools)[0]?.timestamp ?? '');
-    return Number.isNaN(t) ? s.mtimeMs : t;
-  };
-  sessions.sort((a, b) => started(b) - started(a));
+  const order = (s: SessionFile) => (s.file === tree.file ? Infinity : sessionStartMs(s));
+  sessions.sort((a, b) => order(b) - order(a));
   const items: Item[] = [];
   const seen = new Set<string>();
   for (const s of sessions) {
@@ -290,7 +287,13 @@ function exchangeMarkdown(b: Bookmark, h: '#' | '##'): string {
   const ex = loadExchange(b.file, b.id, false);
   const prompt = ex?.prompt ?? b.prompt;
   const reply = ex ? ex.reply.map((r) => r.text).join('\n\n') : '_The transcript is no longer available._';
-  const meta = [b.sessionTitle && `Session: ${b.sessionTitle}`, startLabel(ex?.timestamp || b.timestamp, Date.now())];
+  // absolute dates: "Today" would be wrong when the file is read another day
+  const asked = ex?.timestamp || b.timestamp;
+  const started = sessionPrompts(b.file)[0]?.timestamp;
+  const meta = [
+    asked && `Asked ${fullLabel(asked)}`,
+    b.sessionTitle && `Session${started ? ` started ${fullLabel(started)}` : ''}: “${b.sessionTitle}”`,
+  ];
   return [
     `${h} ${firstLine(prompt)}`,
     `_${meta.filter(Boolean).join(' · ')}_`,
@@ -346,6 +349,13 @@ interface PanelEntry {
   onTop: boolean;
   /** Its editor column right after the move; if that changes, the tab has left the floating window. */
   floatColumn?: vscode.ViewColumn;
+  /** Re-renders the page; `target` scrolls to Claude's nth text reply, -1 to the top. */
+  render: (target?: number) => void;
+  /**
+   * A scroll target the page hasn't confirmed yet. The page is rebuilt whenever the transcript changes (often, while
+   * Claude works), so a target is re-sent with every rebuild until the page reports it applied it.
+   */
+  pendingTarget?: number;
 }
 
 class ExchangeViewer {
@@ -393,7 +403,8 @@ class ExchangeViewer {
     const existing = this.panels.get(b.id);
     if (existing) {
       existing.panel.reveal();
-      if (opts.target !== undefined) existing.panel.webview.postMessage({ type: 'scrollTo', n: opts.target });
+      // re-render rather than post a message: a message sent while the page is being rebuilt is lost
+      if (opts.target !== undefined) existing.render(opts.target);
     } else {
       const panel = vscode.window.createWebviewPanel(
         'scrollback.exchange',
@@ -402,16 +413,19 @@ class ExchangeViewer {
         { enableScripts: true, retainContextWhenHidden: true },
       );
       panel.iconPath = this.tabIcon(this.store.has(b.id));
-      const entry: PanelEntry = { panel, bookmark: b, stopWatch: () => {}, floating: false, onTop: false };
+      const entry: PanelEntry = { panel, bookmark: b, stopWatch: () => {}, floating: false, onTop: false, render: () => {} };
       const cur = () => entry.bookmark; // Previous/Next swap the exchange shown in this tab
-      /** `target`: scroll to Claude's nth text reply; -1 starts at the top. */
+      /** `target`: scroll to Claude's nth text reply; -1 starts at the top. Without one, a pending target is kept. */
       const render = (target?: number) => {
+        if (target !== undefined) entry.pendingTarget = target;
+        target = entry.pendingTarget;
         const b = cur();
         const ex = loadExchange(b.file, b.id, true); // tool lines always rendered; the page shows/hides them
         const prompts = sessionPrompts(b.file);
-        const pos = { index: prompts.findIndex((p) => p.uuid === b.id) + 1, total: prompts.length };
+        const pos = { index: prompts.findIndex((p) => p.uuid === b.id) + 1, total: prompts.length, started: prompts[0]?.timestamp };
         panel.webview.html = renderHtml(panel.webview, b, ex, this.store.has(b.id), entry, config().showTools, pos, target);
       };
+      entry.render = render;
       const step = (dir: number) => {
         const prompts = sessionPrompts(cur().file);
         const i = prompts.findIndex((p) => p.uuid === cur().id);
@@ -450,6 +464,8 @@ class ExchangeViewer {
           }
           entry.onTop = !entry.onTop;
           panel.webview.postMessage({ type: 'windowState', floating: entry.floating, onTop: entry.onTop });
+        } else if (m?.type === 'targetApplied') {
+          entry.pendingTarget = undefined;
         } else if (m?.type === 'toggleBookmark') {
           await this.store.toggle(cur());
         } else if (m?.type === 'copyPrompt') {
@@ -550,10 +566,10 @@ function renderHtml(
   bookmarked: boolean,
   win: { floating: boolean; onTop: boolean },
   showTools: boolean,
-  pos: { index: number; total: number },
+  pos: { index: number; total: number; started?: string },
   target?: number,
 ): string {
-  const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const nonce = crypto.randomBytes(16).toString('hex');
   const prompt = ex?.prompt ?? b.prompt;
   const toolCount = ex ? ex.reply.filter((r) => r.kind === 'tool').length : 0;
   const when = ex?.timestamp || b.timestamp;
@@ -584,7 +600,7 @@ function renderHtml(
   body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); padding: 0 20px 40px; line-height: 1.55; max-width: 900px; }
   header { position: sticky; top: 0; background: var(--vscode-editor-background); padding: 14px 0 10px; border-bottom: 1px solid var(--vscode-panel-border); z-index: 1; }
   h1 { font-size: 1.15em; margin: 0 0 6px; overflow-wrap: anywhere; }
-  .meta { color: var(--vscode-descriptionForeground); font-size: .9em; display: flex; gap: 14px; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .meta { color: var(--vscode-descriptionForeground); font-size: .9em; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; } /* "Asked …" above "Session started …" */
   .actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
   button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: none; padding: 4px 10px; border-radius: 3px; cursor: pointer; font: inherit; }
   button:hover { filter: brightness(1.1); }
@@ -605,7 +621,7 @@ function renderHtml(
   .user .tag { background: var(--vscode-charts-yellow); color: #000; }
   .assistant .tag { background: var(--vscode-scrollback-repliesColor, var(--vscode-charts-green)); color: #000; }
   .body { padding: 6px 14px 12px; overflow-wrap: anywhere; }
-  .md { scroll-margin-top: 130px; border-radius: 4px; transition: background-color .6s; }
+  .md { border-radius: 4px; transition: background-color .6s; }
   .md.flash { background: var(--vscode-editor-findMatchHighlightBackground); }
   .tool { font-family: var(--vscode-editor-font-family); font-size: .85em; color: var(--vscode-descriptionForeground); margin: 6px 0; }
   body.hide-tools .tool { display: none; }
@@ -621,8 +637,8 @@ function renderHtml(
 <header>
   <h1>${esc(firstLine(prompt))}</h1>
   <div class="meta">
-    ${b.sessionTitle ? `<span>Session: ${esc(b.sessionTitle)}</span>` : ''}
-    <span title="Session ID: ${esc(b.sessionId)}">${esc(when ? startLabel(when, Date.now()) : '')}</span>
+    ${when ? `<span>Asked ${esc(startLabel(when, Date.now()))}</span>` : ''}
+    ${b.sessionTitle ? `<span title="Session ID: ${esc(b.sessionId)}">Session${pos.started ? ` started ${esc(startLabel(pos.started, Date.now()))}` : ''}: “${esc(b.sessionTitle)}”</span>` : ''}
   </div>
   <div class="actions">
     <button id="bm" data-msg="toggleBookmark"${bookmarked ? ' class="on"' : ''}>${RIBBON_SVG}<span class="bm-label">${bookmarked ? 'Bookmarked' : 'Bookmark'}</span></button>
@@ -641,16 +657,33 @@ function renderHtml(
   const vscode = acquireVsCodeApi();
   const state = vscode.getState() || {};
   const target = ${target === undefined ? 'null' : Number(target)};
-  function go(n) {
+  // scroll the reply to just below the sticky header, whose height depends on wrapping (title, buttons)
+  function go(n, flash = true) {
+    if (n === -1) return window.scrollTo(0, 0); // the prompt: top of the page
     const el = document.getElementById('t' + n);
     if (!el) return;
-    el.scrollIntoView({ block: 'start' });
+    const header = document.querySelector('header');
+    const top = el.getBoundingClientRect().top + window.scrollY - (header ? header.offsetHeight : 0) - 12;
+    window.scrollTo(0, Math.max(0, top));
+    if (!flash) return;
     el.classList.add('flash');
     setTimeout(() => el.classList.remove('flash'), 1200);
   }
-  if (target === -1) vscode.setState({ scroll: 0 }); // moved to another exchange: start at the top
-  else if (target !== null) go(target);
-  else if (state.scroll) window.scrollTo(0, state.scroll);
+  if (target !== null) {
+    // a prompt row, Previous/Next (-1: top) or a reply row; remember it at once so a rebuild doesn't undo it
+    const apply = (first) => {
+      go(target, first);
+      vscode.setState({ scroll: window.scrollY });
+    };
+    apply(true);
+    // When a page is replaced, VS Code puts back the old page's scroll position if the new one is at the top,
+    // which undid "go to the top". Apply the target again once VS Code has finished loading the page.
+    window.addEventListener('load', () => {
+      setTimeout(() => apply(false), 30);
+      setTimeout(() => apply(false), 200);
+    });
+    vscode.postMessage({ type: 'targetApplied' });
+  } else if (state.scroll) window.scrollTo(0, state.scroll);
   document.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const btn = e.key === 'ArrowLeft' ? 'prev' : e.key === 'ArrowRight' ? 'next' : '';
@@ -671,8 +704,7 @@ function renderHtml(
   }
   window.addEventListener('message', (e) => {
     if (!e.data) return;
-    if (e.data.type === 'scrollTo') go(e.data.n);
-    else if (e.data.type === 'bookmarkState') setBookmark(e.data.on);
+    if (e.data.type === 'bookmarkState') setBookmark(e.data.on);
     else if (e.data.type === 'toolsState') setTools(e.data.on);
     else if (e.data.type === 'windowState') {
       const top = document.getElementById('top');
@@ -835,6 +867,12 @@ function bookmarkReplyCount(b: Bookmark): number | undefined {
   return p ? p.messages.filter((m) => m.kind === 'text').length : undefined;
 }
 
+/** When a session started: its first prompt's time, or the file time if that's missing. Sorts sessions by start. */
+function sessionStartMs(s: SessionFile): number {
+  const t = Date.parse(cachedSession(s.file, s.mtimeMs, liveConfig().showTools)[0]?.timestamp ?? '');
+  return Number.isNaN(t) ? s.mtimeMs : t;
+}
+
 /** A session's prompts (cached), or [] if the transcript is gone. */
 function sessionPrompts(file: string): LivePrompt[] {
   try {
@@ -919,6 +957,12 @@ function localDayKey(d: Date): string {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
+/** "Sat 5 Dec 16:05" (plus the year if not this year), never "Today": for text read later, like saved Markdown. */
+function fullLabel(iso: string): string {
+  const d = new Date(iso);
+  return `${dayLabel(d)} ${hhmm(d)}`;
+}
+
 /** "Today 13:12", "Yesterday 09:40" or "Mon 23 Nov 16:02". Falls back to the file time if there's no timestamp. */
 function startLabel(iso: string | undefined, fallbackMs: number): string {
   const d = new Date(iso && Date.parse(iso) ? iso : fallbackMs);
@@ -982,15 +1026,11 @@ class SessionTree implements vscode.TreeDataProvider<Node> {
    */
   earlierSessions() {
     const hidden = new Set(this.hidden());
-    const started = (s: { file: string; mtimeMs: number }) => {
-      const t = Date.parse(this.oldPrompts(s.file, s.mtimeMs)[0]?.timestamp ?? '');
-      return Number.isNaN(t) ? s.mtimeMs : t;
-    };
     return recentSessions(EARLIER_LIMIT * 2 + 1 + hidden.size)
       .filter((s) => s.file !== this.file && !hidden.has(s.file))
       .filter((s) => this.oldPrompts(s.file, s.mtimeMs).length) // skip sessions with no typed prompts
       .slice(0, EARLIER_LIMIT)
-      .sort((a, b) => started(b) - started(a));
+      .sort((a, b) => sessionStartMs(b) - sessionStartMs(a));
   }
 
   /** Re-read the session if it changed. Returns true when the tree was refreshed. */
@@ -1216,7 +1256,7 @@ class SessionTree implements vscode.TreeDataProvider<Node> {
       if (b.sessionTitle) md.appendMarkdown(`\n\n_Session: ${escapeMd(b.sessionTitle)}_`);
       item.tooltip = md;
       item.contextValue = 'bookmark';
-      item.command = { command: 'scrollback.openExchange', title: 'Open', arguments: [b] };
+      item.command = { command: 'scrollback.openExchange', title: 'Open', arguments: [b, -1] }; // -1: top of the page
       return item;
     }
 
@@ -1244,7 +1284,7 @@ class SessionTree implements vscode.TreeDataProvider<Node> {
       item.command = {
         command: 'scrollback.openExchange',
         title: 'Open',
-        arguments: [this.store.get(p.uuid) ?? toBookmark(p)],
+        arguments: [this.store.get(p.uuid) ?? toBookmark(p), -1], // -1: top of the page, even if already open
       };
       return item;
     }
@@ -1341,7 +1381,7 @@ function registerSessionView(context: vscode.ExtensionContext, store: BookmarkSt
         return;
       }
       const items = hidden.map((file) => {
-        const prompts = listPrompts(file);
+        const prompts = sessionPrompts(file);
         let when = '';
         try {
           when = relTime(fs.statSync(file).mtimeMs);
@@ -1378,7 +1418,7 @@ function registerSessionView(context: vscode.ExtensionContext, store: BookmarkSt
       type Pick = vscode.QuickPickItem & { file?: string; follow?: boolean };
       const items: Pick[] = [{ label: '$(sync) Follow the newest session', description: 'default', follow: true }];
       for (const s of sessions) {
-        const prompts = listPrompts(s.file);
+        const prompts = cachedSession(s.file, s.mtimeMs, liveConfig().showTools);
         if (!prompts.length) continue;
         items.push({
           label: clip(prompts[0].sessionTitle, 90),

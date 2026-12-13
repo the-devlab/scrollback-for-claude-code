@@ -106,7 +106,13 @@ interface RawEntry {
   timestamp?: string;
   isMeta?: boolean;
   isSidechain?: boolean;
+  /** The summary Claude Code writes after compacting a long session ("This session is being continued…"). */
+  isCompactSummary?: boolean;
+  /** Who sent it; "task-notification" for background-task notices delivered as user entries. Absent on older entries. */
+  origin?: { kind?: string };
   message?: { role?: string; content?: unknown };
+  /** A message typed while Claude was working is stored as a `queued_command` attachment, not a user entry. */
+  attachment?: { type?: string; prompt?: unknown; commandMode?: string; origin?: { kind?: string } };
 }
 
 function readEntries(file: string): RawEntry[] {
@@ -130,10 +136,21 @@ function readEntries(file: string): RawEntry[] {
 
 const NOISE = /^\s*<(ide_[a-z_]+|system-reminder|command-name|command-message|command-args|local-command-stdout|local-command-stderr|user-prompt-submit-hook)[\s>]/;
 
-/** The text of a real typed prompt, or null for tool results, meta entries and injected context. */
+/** A message the user typed while Claude was working (not a background-task notification, which uses the same type). */
+function typedMidTurn(e: RawEntry): boolean {
+  const a = e.attachment;
+  return e.type === 'attachment' && a?.type === 'queued_command' && a.commandMode === 'prompt' && a.origin?.kind === 'human';
+}
+
+/**
+ * The text of a real typed prompt, or null for tool results, meta entries, compaction summaries and injected context.
+ * Messages typed while Claude was working count too: Claude reads them mid-turn, so its later replies belong to them.
+ */
 export function promptText(e: RawEntry): string | null {
-  if (e.type !== 'user' || e.isMeta || e.isSidechain) return null;
-  const c = e.message?.content;
+  if (e.isMeta || e.isSidechain || e.isCompactSummary) return null;
+  if (e.origin?.kind && e.origin.kind !== 'human') return null; // e.g. background-task notifications
+  const c = e.type === 'user' ? e.message?.content : typedMidTurn(e) ? e.attachment!.prompt : undefined;
+  if (c === undefined) return null;
   let parts: string[] = [];
   if (typeof c === 'string') {
     parts = [c];
@@ -192,11 +209,6 @@ function describeTool(name: string, input: any): string {
     i.file_path || i.notebook_path || i.path || i.pattern || i.url || i.query || i.description || i.command || '';
   const short = String(target).split(/\r?\n/)[0];
   return short ? `${name} · ${short.length > 90 ? short.slice(0, 87) + '…' : short}` : name;
-}
-
-/** Every typed prompt in one session file, oldest first. */
-export function listPrompts(file: string): PromptSummary[] {
-  return parseSession(file, false);
 }
 
 export interface LiveMessage {
