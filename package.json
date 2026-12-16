@@ -2,7 +2,7 @@
   "name": "scrollback-for-claude-code",
   "displayName": "Scrollback for Claude Code",
   "description": "Scroll back through a Claude Code session while Claude is still working: follow the live session, bookmark exchanges and browse earlier sessions in the sidebar.",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "publisher": "thedevlab",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -26,7 +26,17 @@
     "scrollback",
     "bookmarks",
     "sessions",
-    "transcript"
+    "transcript",
+    "anthropic",
+    "ai",
+    "claude ai",
+    "chat history",
+    "conversation",
+    "history",
+    "session history",
+    "bookmark",
+    "prompts",
+    "agent"
   ],
   "main": "./out/extension.js",
   "activationEvents": [

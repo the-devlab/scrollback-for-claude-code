@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- After you've opened 10 exchanges, Scrollback asks once whether you'd like to rate it. It never asks again, whatever you choose.
+- Marketplace listing: more search keywords, and links to The DevLab's other extensions in the README.
+
 ## 0.7.0 — first public release
 
 - **Sessions view** with three groups: Bookmarks, Current session (follows the newest session live, with a spinner while Claude is working) and Earlier sessions (your last 20 in this workspace).

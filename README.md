@@ -80,5 +80,9 @@ Then install the `.vsix` with **Extensions › ⋯ › Install from VSIX…**.
 ## Support
 If Scrollback saves you some scrolling, you can [sponsor its development](https://github.com/sponsors/the-devlab).
 
+## More from The DevLab
+- [Los Blancos Theme](https://marketplace.visualstudio.com/items?itemName=thedevlab.los-blancos-theme): a crisp white theme in blue, gold and red, with Navy and Blackout dark variants.
+- [Red Devils Theme](https://marketplace.visualstudio.com/items?itemName=thedevlab.red-devils-theme): a bold theme in red, gold and black, with Light and Blackout variants.
+
 ## License
 [MIT](LICENSE)

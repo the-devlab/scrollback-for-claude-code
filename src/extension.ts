@@ -358,6 +358,38 @@ interface PanelEntry {
   pendingTarget?: number;
 }
 
+// ---------------------------------------------------------------- rating request
+
+const RATING_KEY = 'scrollback.rating'; // { opens: number; asked?: boolean }
+const RATING_AFTER = 10;
+
+/**
+ * Asks for a rating once, after the 10th exchange opened, so only people who use the extension see it.
+ * Whatever the answer (or none), it is never shown again.
+ */
+function noteExchangeOpened(ctx: vscode.ExtensionContext) {
+  const state = ctx.globalState.get<{ opens: number; asked?: boolean }>(RATING_KEY) ?? { opens: 0 };
+  if (state.asked) return;
+  state.opens++;
+  const ask = state.opens >= RATING_AFTER;
+  if (ask) state.asked = true;
+  void ctx.globalState.update(RATING_KEY, state);
+  if (!ask) return;
+  // VS Code installs come from the Marketplace; VSCodium, Cursor and others use Open VSX
+  const url = vscode.env.appName.startsWith('Visual Studio Code')
+    ? 'https://marketplace.visualstudio.com/items?itemName=thedevlab.scrollback-for-claude-code&ssr=false#review-details'
+    : 'https://open-vsx.org/extension/thedevlab/scrollback-for-claude-code/reviews';
+  void vscode.window
+    .showInformationMessage(
+      'Finding Scrollback useful? A quick rating helps other Claude Code users find it. This is the only time we’ll ask.',
+      'Rate Scrollback',
+      'No thanks',
+    )
+    .then((pick) => {
+      if (pick === 'Rate Scrollback') void vscode.env.openExternal(vscode.Uri.parse(url));
+    });
+}
+
 class ExchangeViewer {
   private panels = new Map<string, PanelEntry>();
   private navigated = new vscode.EventEmitter<void>();
@@ -400,6 +432,7 @@ class ExchangeViewer {
 
   /** Open the exchange in an editor tab. `target` scrolls to Claude's nth text reply. */
   async show(b: Bookmark, opts: { target?: number; floating?: boolean } = {}) {
+    noteExchangeOpened(this.ctx);
     const existing = this.panels.get(b.id);
     if (existing) {
       existing.panel.reveal();
